@@ -20,7 +20,46 @@ const ReportPage: React.FC = () => {
         headers: {
           'Authorization': `Bearer ${keycloak.token}`
         }
-      });
+      });      
+     
+ if (!response.ok) {
+      // Обработка ошибок, если запрос не удался (напр. 401 Unauthorized)
+      throw new Error(`Ошибка: Код: ${response.status}, Текст: ${response.statusText}`);
+    }
+
+    // 1. Получаем заголовок 'Content-Disposition' из ответа
+    const disposition = response.headers.get('Content-Disposition');
+    
+    let filename = "default-report.json"; // Имя по умолчанию, если заголовок не найден
+
+    // 2. Извлекаем имя файла из заголовка с помощью регулярного выражения
+    if (disposition && disposition.includes('attachment')) {
+      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+      const matches = filenameRegex.exec(disposition);
+      if (matches != null && matches[1]) {
+        // Убираем кавычки и лишние пробелы
+        filename = matches[1].replace(/['"]/g, '').trim();
+      }
+    }
+
+    // 3. Получаем тело ответа как Blob (двоичные данные)
+    const blob = await response.blob();
+
+    // 4. Создаем временную ссылку для скачивания файла
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none'; // Ссылка не будет видна на странице
+    a.href = url;
+    
+    // 5. Устанавливаем имя файла, полученное с бэкенда!
+    a.download = filename; 
+    
+    document.body.appendChild(a);
+    a.click(); // Имитируем клик для начала скачивания
+
+    // 6. Очищаем за собой
+    window.URL.revokeObjectURL(url);
+    a.remove();
 
       
     } catch (err) {
